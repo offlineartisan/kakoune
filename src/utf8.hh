@@ -5,6 +5,8 @@
 #include "unicode.hh"
 #include "units.hh"
 
+#include <type_traits>
+
 namespace Kakoune
 {
 
@@ -228,18 +230,32 @@ Iterator advance(Iterator it, const Sentinel& end, ColumnCount d) noexcept
     return it;
 }
 
+namespace detail
+{
+CharCount distance_contiguous(const char* begin, const char* end) noexcept;
+}
+
 // returns the character count between begin and end
 template<typename Iterator, typename Sentinel>
 CharCount distance(Iterator begin, const Sentinel& end) noexcept
 {
-    CharCount dist = 0;
-
-    while (begin != end)
+    if constexpr (std::is_pointer_v<Iterator> and std::is_pointer_v<Sentinel> and
+                  std::is_same_v<std::remove_cv_t<std::remove_pointer_t<Iterator>>, char> and
+                  std::is_same_v<std::remove_cv_t<std::remove_pointer_t<Sentinel>>, char>)
     {
-        if (is_character_start(read(begin)))
-            ++dist;
+        return begin == end ? 0_char : detail::distance_contiguous(begin, end);
     }
-    return dist;
+    else
+    {
+        CharCount dist = 0;
+
+        while (begin != end)
+        {
+            if (is_character_start(read(begin)))
+                ++dist;
+        }
+        return dist;
+    }
 }
 
 // returns the column count between begin and end

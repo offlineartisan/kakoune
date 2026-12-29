@@ -22,15 +22,29 @@ inline BufferCoord erase(Buffer& buffer, const Selection& range)
 
 void replace(Buffer& buffer, ArrayView<BufferRange> ranges, ConstArrayView<String> strings);
 
-inline CharCount char_length(const Buffer& buffer, const Selection& range)
-{
-    return utf8::distance(buffer.iterator_at(range.min()),
-                          buffer.iterator_at(buffer.char_next(range.max())));
-}
-
 inline CharCount char_length(const Buffer& buffer, const BufferCoord& begin, const BufferCoord& end)
 {
-    return utf8::distance(buffer.iterator_at(begin), buffer.iterator_at(end));
+    kak_assert(begin <= end);
+    if (begin == end)
+        return 0;
+    if (begin.line == end.line)
+    {
+        auto line = buffer[begin.line];
+        return utf8::distance(line.begin() + begin.column, line.begin() + end.column);
+    }
+
+    auto first = buffer[begin.line];
+    CharCount res = utf8::distance(first.begin() + begin.column, first.end());
+    for (LineCount l = begin.line + 1; l < end.line; ++l)
+        res += buffer[l].char_length();
+    if (end.column > 0)
+        res += buffer[end.line].char_count_to(end.column);
+    return res;
+}
+
+inline CharCount char_length(const Buffer& buffer, const Selection& range)
+{
+    return char_length(buffer, range.min(), buffer.char_next(range.max()));
 }
 
 inline ColumnCount column_length(const Buffer& buffer, const BufferCoord& begin, const BufferCoord& end)
